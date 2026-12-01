@@ -28,9 +28,9 @@ def heuristic(goal):
         actions.append({"type":"create_project","name":"ai-generated-project","kind":kind,"description":goal})
     if any(k in g for k in ["and gate","counter","verilog","systemverilog","rtl code"]):
         if "counter" in g:
-            code="module counter #(parameter WIDTH=8)(input wire clk, input wire rst_n, output reg [WIDTH-1:0] count);\\nalways @(posedge clk or negedge rst_n) begin\\nif (!rst_n) count <= 0; else count <= count + 1'b1;\\nend\\nendmodule\\n";fn="counter.v"
+            code="module counter #(parameter WIDTH=8)(input wire clk, input wire rst_n, output reg [WIDTH-1:0] count);\nalways @(posedge clk or negedge rst_n) begin\nif (!rst_n) count <= 0; else count <= count + 1'b1;\nend\nendmodule\n";fn="counter.v"
         else:
-            code="module and_gate(input wire a,input wire b,output wire y); assign y=a&b; endmodule\\n";fn="and_gate.v"
+            code="module and_gate(input wire a,input wire b,output wire y); assign y=a&b; endmodule\n";fn="and_gate.v"
         actions.append({"type":"write_rtl","filename":fn,"code":code})
     if any(k in g for k in ["research","paper","arxiv","literature","latest research"]):actions.append({"type":"research","query":goal[:180]})
     return {"summary":"I prepared a safe execution plan from your request.","actions":actions}
