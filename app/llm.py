@@ -17,8 +17,15 @@ async def _chat_completion(client, url, key, payload):
     # Retry temporary Gemini capacity errors with exponential backoff and jitter.
     for attempt in range(4):
         response = await client.post(url, headers={"Authorization": f"Bearer {key}"}, json=payload)
-        if response.status_code == 503 and attempt < 3:
-            await asyncio.sleep((2 ** attempt) + random.uniform(0.1, 0.8))
+        if response.status_code in (429, 503) and attempt < 3:
+            # 429 may be a short RPM/TPM burst; retry briefly. Persistent quota
+            # exhaustion must be diagnosed in AI Studio rather than retried forever.
+            retry_after = response.headers.get("retry-after")
+            try:
+                delay = min(float(retry_after), 20.0) if retry_after else (2 ** attempt)
+            except ValueError:
+                delay = 2 ** attempt
+            await asyncio.sleep(delay + random.uniform(0.1, 0.8))
             continue
         response.raise_for_status()
         return response.json()["choices"][0]["message"]["content"]
