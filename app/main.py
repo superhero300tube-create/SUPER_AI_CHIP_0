@@ -1,3 +1,4 @@
+import httpx
 from fastapi import FastAPI,HTTPException,UploadFile,File
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
@@ -76,10 +77,17 @@ async def chat(x:ChatRequest):
     else:messages.append({"role":"user","content":message})
     if x.use_llm:
         try:
-            reply=await complete_messages("You are SUPER AI CHIP 0, a practical engineering and creative assistant. Help with software projects, CPU/GPU/NPU architecture, Verilog/SystemVerilog, research, diagrams and image analysis. Be honest about what tools you ran. Never claim GitHub edits, deployment, PC commands or hardware verification without explicit tool evidence. Task Mode executes only safe allow-listed project, RTL, research and diagram actions. Never invent research citations or silicon measurements.",messages,1800)
+            reply=await complete_messages("You are SUPER AI CHIP 0, a practical engineering and creative assistant. LANGUAGE RULE: Reply in the same language and script the user used most recently. Support Marathi in Devanagari and Romanized Marathi, Hindi in Devanagari and Romanized Hindi, English, and natural Marathi-Hindi-English Hinglish. If the user asks to speak Marathi, continue in Marathi until asked otherwise. Help with software projects, CPU/GPU/NPU architecture, Verilog/SystemVerilog, research, diagrams and image analysis. Be honest about what tools you ran. Never claim GitHub edits, deployment, PC commands or hardware verification without explicit tool evidence. Task Mode executes only safe allow-listed project, RTL, research and diagram actions. Never invent research citations or silicon measurements.",messages,1800)
             return {"reply":reply,"mode":"chat","vision_used":bool(x.attachments)}
         except Exception as e:
-            return {"reply":f"AI model is not reachable ({type(e).__name__}). Configure LLM_BASE_URL, LLM_API_KEY and LLM_MODEL in local .env or Render Environment. Task Mode still supports built-in safe project/RTL/diagram actions.","mode":"offline","vision_used":False}
+            if isinstance(e, httpx.HTTPStatusError):
+                status=e.response.status_code
+                try:
+                    detail=e.response.json().get("error",{}).get("message","")
+                except Exception:
+                    detail=""
+                return {"reply":f"Gemini API error HTTP {status}: {str(detail)[:220] or e.response.reason_phrase}. Check the API key, model ID, and Gemini API access in Render Environment.","mode":"offline","vision_used":False}
+            return {"reply":f"Gemini connection failed ({type(e).__name__}). Check Render Environment settings. Task Mode still supports built-in safe project/RTL/diagram actions.","mode":"offline","vision_used":False}
     return {"reply":"Offline mode is enabled. Switch to Task Mode for built-in project, RTL, research and diagram actions. Open-ended AI conversation and photo understanding require a configured LLM endpoint.","mode":"offline","vision_used":False}
 @app.post("/api/images/generate")
 async def image_create(x:ImageRequest):
