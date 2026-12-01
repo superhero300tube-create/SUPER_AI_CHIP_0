@@ -6,7 +6,7 @@ GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
 def _config():
     base = setting("LLM_BASE_URL", GEMINI_BASE_URL).rstrip("/")
     key = setting("LLM_API_KEY", "").strip()
-    model = setting("LLM_MODEL", "gemini-3.8-flash").strip()
+    model = setting("LLM_MODEL", "gemini-3.6-flash").strip()
     if not key:
         raise RuntimeError("Gemini API key is missing. Add LLM_API_KEY in Render Environment.")
     return base, key, model
