@@ -14,7 +14,7 @@ def _config():
 async def complete(system, user, max_tokens=1800):
     base, key, model = _config()
     payload = {"model": model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}], "temperature": 0.2, "max_tokens": max_tokens}
-    async with httpx.AsyncClient(timeout=150) as client:
+    async with httpx.AsyncClient(timeout=httpx.Timeout(40.0, connect=10.0)) as client:
         response = await client.post(base + "/chat/completions", headers={"Authorization": f"Bearer {key}"}, json=payload)
         response.raise_for_status()
         return response.json()["choices"][0]["message"]["content"]
