@@ -4,22 +4,25 @@ import httpx
 from .config import setting
 
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
+GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 
 def _config():
-    base = setting("LLM_BASE_URL", GEMINI_BASE_URL).rstrip("/")
-    key = setting("LLM_API_KEY", "").strip()
-    model = setting("LLM_MODEL", "gemini-3.6-flash").strip()
+    provider = setting("LLM_PROVIDER", "custom").strip().lower()
+    default_base = GROQ_BASE_URL if provider == "groq" else GEMINI_BASE_URL
+    base = setting("LLM_BASE_URL", default_base).rstrip("/")
+    key = setting("GROQ_API_KEY", "").strip() if provider == "groq" else setting("LLM_API_KEY", "").strip()
+    default_model = "openai/gpt-oss-120b" if provider == "groq" else "gemini-3.6-flash"
+    model = setting("LLM_MODEL", default_model).strip()
     if not key:
-        raise RuntimeError("Gemini API key is missing. Add LLM_API_KEY in Render Environment.")
+        key_name = "GROQ_API_KEY" if provider == "groq" else "LLM_API_KEY"
+        raise RuntimeError(f"LLM API key is missing. Add {key_name} in Render Environment.")
     return base, key, model
 
 async def _chat_completion(client, url, key, payload):
-    # Retry temporary Gemini capacity errors with exponential backoff and jitter.
+    # Retry temporary rate-limit and capacity errors with bounded backoff.
     for attempt in range(4):
         response = await client.post(url, headers={"Authorization": f"Bearer {key}"}, json=payload)
         if response.status_code in (429, 503) and attempt < 3:
-            # 429 may be a short RPM/TPM burst; retry briefly. Persistent quota
-            # exhaustion must be diagnosed in AI Studio rather than retried forever.
             retry_after = response.headers.get("retry-after")
             try:
                 delay = min(float(retry_after), 20.0) if retry_after else (2 ** attempt)
@@ -43,4 +46,4 @@ async def complete_messages(system, messages, max_tokens=1800):
         return await _chat_completion(client, base + "/chat/completions", key, payload)
 
 async def generate_image(prompt, size="1024x1024"):
-    raise RuntimeError("Gemini image generation uses a different image API. Configure it separately; chat model is unaffected.")
+    raise RuntimeError("Image generation is a separate API feature; configure it separately. The chat model is unaffected.")
